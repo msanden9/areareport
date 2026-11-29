@@ -3,6 +3,7 @@
 //   pois.json             food / daily needs / parking POIs from Overpass (bbox in scripts/lib/osm.mjs)
 //   noise-grid.json       BTS 2020 noise dB on a regular lat/lng grid, decoded from LERC tiles
 //   somerville-crime.json Somerville incidents (census block only) joined to block centroids
+//   boston-crime.json     Boston incidents, 12 months (fallback when the live CKAN SQL query is refused)
 //   status.json           what built, when, and what failed
 // Each dataset is independent: a failure keeps the previous file and is recorded in status.json.
 // `--only=pois,noise,somerville,probe` limits the run. `probe` logs live-service shapes for debugging.
@@ -208,6 +209,40 @@ async function buildSomerville() {
   return { v: 1, built: new Date().toISOString(), since, offenses, rows: out };
 }
 
+// ---------- Boston crime (fallback for the live CKAN SQL query, which 403s from some networks) ----------
+const NOT_CRIME_BOS = /INVESTIGATE|SICK|MEDICAL|MISSING|LOST|TOWED|DEATH INVEST|SERVICE TO|ASSIST|FOUND|NOISE|LANDLORD|VERBAL|ACCIDENT|LEAVING SCENE|WARRANT|FIRE REPORT|HARBOR|AIRCRAFT|SUDDEN DEATH|PROPERTY - (?:LOST|FOUND|MISSING)|EVADING FARE|LICENSE|PRISONER|PROTECTIVE CUSTODY|SEARCH WARRANT|INJURY|BIOLOGICAL|BOMB|SUICIDE|NOTIFICATION|ANIMAL|HAZARD|TRUANCY|RECOVERED|CONVERSION/i;
+async function buildBostonCrime() {
+  const since = new Date(Date.now() - 365 * 86400000).toISOString().slice(0, 10);
+  const base = 'https://data.boston.gov/api/3/action/datastore_search?resource_id=b973d8cb-eeb2-4e7e-99da-c92938efc9c0' +
+    '&fields=OFFENSE_DESCRIPTION,OCCURRED_ON_DATE,Lat,Long&records_format=lists&sort=_id%20desc&limit=32000';
+  const offenses = [], idx = new Map(), out = [];
+  let total = 0, oldest = '9999';
+  for (let offset = 0; offset < 400000; offset += 32000) {
+    const j = await getJson(`${base}&offset=${offset}`);
+    const recs = j.result?.records ?? [];
+    total += recs.length;
+    let recentInPage = 0;
+    for (const [off, date, latS, lngS] of recs) {
+      const d = String(date ?? '').slice(0, 10);
+      if (d < oldest) oldest = d;
+      if (d < since) continue;
+      recentInPage++;
+      const lat = parseFloat(latS), lng = parseFloat(lngS);
+      if (!(lat > 40) || !Number.isFinite(lng) || lat < BBOX.south - 0.05 || lat > BBOX.north + 0.05) continue;
+      const o = String(off ?? '').trim();
+      if (!o || NOT_CRIME_BOS.test(o)) continue;
+      if (!idx.has(o)) { idx.set(o, offenses.length); offenses.push(o); }
+      out.push([r5(lat), r5(lng), idx.get(o), d]);
+    }
+    log('boston crime page', offset, recs.length, 'recent', recentInPage, 'oldest', oldest);
+    if (recs.length < 32000 || recentInPage === 0) break;
+    await sleep(1000);
+  }
+  if (out.length < 1000) throw new Error(`only ${out.length} Boston incidents`);
+  log('boston crime', total, 'scanned', out.length, 'kept', offenses.length, 'offense kinds');
+  return { v: 1, built: new Date().toISOString(), since, offenses, rows: out };
+}
+
 // ---------- Probes (logs only) ----------
 async function probe() {
   const at = { lat: 42.34072, lng: -71.08876 };
@@ -252,7 +287,7 @@ async function probe() {
 await mkdir(OUT, { recursive: true });
 let status = {};
 try { status = JSON.parse(await readFile(new URL('status.json', OUT), 'utf8')); } catch { /* first run */ }
-const jobs = [['noise', buildNoise, 'noise-grid'], ['somerville', buildSomerville, 'somerville-crime'], ['pois', buildPois]];
+const jobs = [['noise', buildNoise, 'noise-grid'], ['somerville', buildSomerville, 'somerville-crime'], ['boston', buildBostonCrime, 'boston-crime'], ['pois', buildPois]];
 if (want('probe')) await probe().catch(e => log('probe failed', e.message));
 for (const [key, fn, file = key] of jobs) {
   if (!want(key)) continue;

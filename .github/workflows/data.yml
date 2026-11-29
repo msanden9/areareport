@@ -5,7 +5,7 @@ on:
   workflow_dispatch:
     inputs:
       only:
-        description: 'Comma list of datasets (pois,noise,somerville,probe); empty = all'
+        description: 'Comma list of datasets (pois,noise,somerville,boston,probe); empty = all'
         required: false
         default: ''
 permissions:

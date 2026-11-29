@@ -4,7 +4,7 @@ import { bostonIncidents, cambridgeIncidents, isCrime, isViolent, type Incident 
 import { reverseCity } from '../services/photon';
 import { loadPrebuilt, type PrebuiltCrime } from '../data';
 import { crimeScore, THRESHOLDS } from '../score';
-import { haversine, inBbox, point, fc } from '../geo';
+import { haversine, inBbox, point, fc, degSpan } from '../geo';
 import { empty, failed, unavailable, plural } from './common';
 
 export type CrimeArea = 'boston' | 'cambridge' | 'somerville' | 'brookline' | 'none';
@@ -33,12 +33,26 @@ const NOTE: Record<string, string> = {
   somerville: 'Somerville publishes census blocks only, so each report sits at its block’s centre. Refreshed nightly.',
 };
 
-async function incidents(area: CrimeArea, at: LatLng, signal?: AbortSignal): Promise<Incident[]> {
-  if (area === 'boston') return bostonIncidents(at, HEAT_M, signal);
-  if (area === 'cambridge') return cambridgeIncidents(signal);
-  const pre = await loadPrebuilt<PrebuiltCrime>('somerville-crime');
-  if (!pre?.rows) throw new Error('Somerville data missing');
-  return pre.rows.map(r => ({ lat: r[0], lng: r[1], offense: pre.offenses[r[2]] ?? '', date: r[3] }));
+async function prebuiltIncidents(name: 'somerville-crime' | 'boston-crime', at: LatLng): Promise<Incident[]> {
+  const pre = await loadPrebuilt<PrebuiltCrime>(name);
+  if (!pre?.rows) throw new Error(`${name} data missing`);
+  const { dLat, dLng } = degSpan(HEAT_M, at.lat);
+  return pre.rows
+    .filter(r => Math.abs(r[0] - at.lat) <= dLat && Math.abs(r[1] - at.lng) <= dLng)
+    .map(r => ({ lat: r[0], lng: r[1], offense: pre.offenses[r[2]] ?? '', date: r[3] }));
+}
+
+/** Boston: live CKAN SQL first; if it's refused (it 403s from some networks), the nightly pre-built file. */
+async function incidents(area: CrimeArea, at: LatLng, signal?: AbortSignal): Promise<{ list: Incident[]; prebuilt: boolean }> {
+  if (area === 'boston') {
+    try { return { list: await bostonIncidents(at, HEAT_M, signal), prebuilt: false }; }
+    catch (e) {
+      if (signal?.aborted) throw e;
+      return { list: await prebuiltIncidents('boston-crime', at), prebuilt: true };
+    }
+  }
+  if (area === 'cambridge') return { list: await cambridgeIncidents(signal), prebuilt: false };
+  return { list: await prebuiltIncidents('somerville-crime', at), prebuilt: true };
 }
 
 const titleCase = (s: string) => s.toLowerCase().replace(/\b[a-z]/g, c => c.toUpperCase()).replace(/\bM\/v\b/g, 'M/V');
@@ -53,7 +67,8 @@ export async function crimeResult(at: LatLng, ctx: ReportContext): Promise<Layer
   if (area === 'brookline') return unavailable('crime', 'Not available — Brookline doesn’t publish incident locations', { note: 'Brookline publishes no mappable incident data we could find.' });
   if (area === 'none') return unavailable('crime', 'Not available here yet — Boston, Cambridge and Somerville only');
   try {
-    const all = (await incidents(area, at, ctx.signal)).filter(i => isCrime(i.offense));
+    const got = await incidents(area, at, ctx.signal);
+    const all = got.list.filter(i => isCrime(i.offense));
     const withD = all.map(i => ({ ...i, d: haversine(at, i) })).filter(i => i.d <= HEAT_M);
     const inner = withD.filter(i => i.d <= THRESHOLDS.crimeRadiusM);
     const violent = inner.filter(i => isViolent(i.offense));
@@ -71,7 +86,8 @@ export async function crimeResult(at: LatLng, ctx: ReportContext): Promise<Layer
       verdict: `${plural(inner.length, 'incident')} within 400 m in 12 months · ${violent.length} violent`,
       render: 'heat', polarity: 'more-worse',
       geojson: fc(withD.map(i => point(i, { weight: isViolent(i.offense) ? 1 : 0.35, violent: isViolent(i.offense) }))),
-      items, sources: [SOURCE[area]], note: NOTE[area],
+      items, sources: [SOURCE[area]],
+      note: area === 'boston' && got.prebuilt ? `${NOTE.boston} Live query unavailable — showing the nightly copy.` : NOTE[area],
       extra: { area, weighted, total: inner.length, violent: violent.length, top },
     });
   } catch (e) { return failed('crime', e); }
