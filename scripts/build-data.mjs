@@ -224,6 +224,12 @@ async function probe() {
     const j = await getJson(`https://data.boston.gov/api/3/action/datastore_search_sql?sql=${encodeURIComponent(sql)}`);
     return { success: j.success, n: j.result?.records?.length, rec: j.result?.records, fields: j.result?.fields };
   });
+  await tryLog('boston-crime-browserlike', async () => {
+    const res = await fetch(`https://data.boston.gov/api/3/action/datastore_search?resource_id=b973d8cb-eeb2-4e7e-99da-c92938efc9c0&limit=1`, {
+      headers: { Origin: 'https://msanden9.github.io', 'User-Agent': 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Safari/605.1.15', Accept: 'application/json' },
+    });
+    return { status: res.status, acao: res.headers.get('access-control-allow-origin'), server: res.headers.get('server'), body: (await res.text()).slice(0, 300) };
+  });
   await tryLog('valhalla-matrix-60', async () => {
     const targets = Array.from({ length: 50 }, (_, i) => ({ lat: at.lat + Math.sin(i) * 0.01, lon: at.lng + Math.cos(i) * 0.01 }));
     const j = await getJson(`https://valhalla1.openstreetmap.de/sources_to_targets?json=${encodeURIComponent(JSON.stringify({ sources: [{ lat: at.lat, lon: at.lng }], targets, costing: 'pedestrian' }))}`);
