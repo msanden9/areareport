@@ -161,8 +161,8 @@ export function App() {
     parking: { title: 'Garages and lots · walk time', better: '', worse: '', ticks: ['1', `${Math.round(prefs.radiusMin / 2)}`, `${prefs.radiusMin} min`], kind: 'scale' },
   } as Record<LayerId, LegendSpec | null>)[active];
 
-  const zoomHint = active === 'commute' ? (prefs.mode === 'drive' ? 11 : prefs.mode === 'bike' ? 12 : 13.2)
-    : active === 'crime' ? 14.6 : active === 'noise' ? 14.2 : 15.4 - Math.log2(prefs.radiusMin / 5) * 0.95;
+  const zoomHint = (wide ? 0 : -0.9) + (active === 'commute' ? (prefs.mode === 'drive' ? 11 : prefs.mode === 'bike' ? 12 : 13.2)
+    : active === 'crime' ? 14.6 : active === 'noise' ? 14.2 : 15.4 - Math.log2(prefs.radiusMin / 5) * 0.95);
   const vh = typeof window !== 'undefined' ? window.innerHeight : 800;
   const sheetH = drag ?? Math.round(SNAPS[snap] * vh);
   const padding = wide ? { top: 40, right: 460, bottom: 40, left: 40 } : { top: 110, right: 20, bottom: Math.min(sheetH, vh * 0.58) + 10, left: 20 };

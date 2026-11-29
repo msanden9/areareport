@@ -13,6 +13,7 @@ const browser = await chromium.launch();
 const problems = [];
 
 async function settle(page) {
+  await page.waitForSelector('.badge-load', { timeout: 3000 }).catch(() => {});
   await page.waitForFunction(() => !document.querySelector('.badge-load'), null, { timeout: 30000 }).catch(() => problems.push('layers still loading'));
   await page.waitForTimeout(900);
 }
