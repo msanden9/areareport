@@ -1,9 +1,10 @@
 // Every score threshold in one table. Linear between the ends, clamped to 0–100.
 //
-// Calibration (2026-11-29, overnight run): the cloud sandbox that wrote this could not reach the live
-// services, so the thresholds are PLAN.md's settled values and the crime bands were set from Boston's
-// published 2024–25 incident density (≈ 250–1,500 incidents per 400 m circle per year in dense
-// neighbourhoods, < 100 in quiet residential streets). Re-check against 5 Boston addresses once live.
+// Calibration (2026-11-29, from the pre-built Boston incidents, 12 months, weighted = all + 2 × violent, 400 m):
+//   Roslindale Sq 78 · Charlestown (Main St) 122 · JP Centre St 129 · 360 Huntington Ave 142 ·
+//   South Boston E Broadway 291 · Nubian Sq 1,257 · Back Bay Comm Ave 1,488 · Downtown Crossing 1,664.
+// The bands below put quiet neighbourhoods at 85–100, busy residential at 55–70 and downtown cores at 10–25.
+// Other thresholds are PLAN.md's settled values.
 import type { LayerId, LayerResult } from './types';
 
 export interface LinearThreshold { best: number; worst: number; unit: string }

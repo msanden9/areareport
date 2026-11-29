@@ -43,6 +43,9 @@ function osmAround(lat, lon, r) {
 
 export async function installMocks(page, { fail = [] } = {}) {
   const failing = host => fail.some(f => host.includes(f));
+  for (const f of fail.filter(f => f.endsWith('.json'))) {
+    await page.route(`**/data/${f}`, route => route.fulfill({ status: 502, body: 'bad gateway' }));
+  }
   await page.route(/^https?:\/\/(?!localhost|127\.0\.0\.1)/, async route => {
     const url = new URL(route.request().url());
     const host = url.host;

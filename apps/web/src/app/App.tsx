@@ -152,7 +152,7 @@ export function App() {
 
   const primary = places.find(p => p.primary) ?? places[0];
   const result = active && layers[active] && layers[active] !== 'loading' ? layers[active] as Exclude<LayerState, 'loading'> : null;
-  const legend: LegendSpec | null = !current ? null : ({
+  const legend: LegendSpec | null = !current || !result || !result.available || result.error ? null : ({
     commute: primary ? { title: `${prefs.mode === 'walk' ? 'Walking' : prefs.mode === 'bike' ? 'Biking' : 'Driving'} time from ${primary.label}`, better: '', worse: '', ticks: ['5', '10', '15', '20', '30', '45 min'], kind: 'scale' } : null,
     food: { title: 'Places to eat · density', better: 'More', worse: 'Fewer', kind: 'heat-good' },
     daily: { title: 'Groceries, pharmacies, stops, parks', better: 'More', worse: 'Fewer', kind: 'heat-good' },
@@ -161,8 +161,8 @@ export function App() {
     parking: { title: 'Garages and lots · walk time', better: '', worse: '', ticks: ['1', `${Math.round(prefs.radiusMin / 2)}`, `${prefs.radiusMin} min`], kind: 'scale' },
   } as Record<LayerId, LegendSpec | null>)[active];
 
-  const zoomHint = active === 'commute' ? (prefs.mode === 'drive' ? 11 : prefs.mode === 'bike' ? 12 : 13.2)
-    : active === 'crime' ? 14.6 : active === 'noise' ? 14.2 : 15.4 - Math.log2(prefs.radiusMin / 5) * 0.95;
+  const zoomHint = (wide ? 0 : -0.9) + (active === 'commute' ? (prefs.mode === 'drive' ? 11 : prefs.mode === 'bike' ? 12 : 13.2)
+    : active === 'crime' ? 14.6 : active === 'noise' ? 14.2 : 15.4 - Math.log2(prefs.radiusMin / 5) * 0.95);
   const vh = typeof window !== 'undefined' ? window.innerHeight : 800;
   const sheetH = drag ?? Math.round(SNAPS[snap] * vh);
   const padding = wide ? { top: 40, right: 460, bottom: 40, left: 40 } : { top: 110, right: 20, bottom: Math.min(sheetH, vh * 0.58) + 10, left: 20 };
@@ -184,7 +184,8 @@ export function App() {
 
   return (
     <div class={`app ${wide ? 'wide' : 'narrow'}`}>
-      <MapView center={current} result={result} active={active} padding={padding} zoomHint={zoomHint} />
+      <MapView center={current} result={result} active={active} padding={padding} zoomHint={zoomHint}
+        fit={active === 'commute' && primary ? [primary] : undefined} />
 
       <div class="topbar">
         <div class="brand" aria-label="AreaReport"><span class="brand-mark" aria-hidden="true" />AreaReport</div>

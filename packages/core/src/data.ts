@@ -5,7 +5,7 @@ import { fetchCached } from './http';
 const memo = new Map<string, Promise<unknown | null>>();
 
 /** Returns null when the file is missing or broken, so callers fall back to live services. */
-export function loadPrebuilt<T>(name: 'pois' | 'noise-grid' | 'somerville-crime'): Promise<T | null> {
+export function loadPrebuilt<T>(name: 'pois' | 'noise-grid' | 'somerville-crime' | 'boston-crime'): Promise<T | null> {
   let p = memo.get(name);
   if (!p) {
     p = fetchCached<T>(`${config.dataBaseUrl}${name}.json`, { timeoutMs: 30000 })

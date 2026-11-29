@@ -107,7 +107,7 @@ function Body(p: DetailProps & { r: LayerResult }) {
   if (r.id === 'noise') {
     const db = r.extra?.db as number | null;
     return (<>
-      <div class="bigstat"><span class="bigstat-num mono">{db ?? '<45'}</span><span class="bigstat-unit">dB</span><span class="bigstat-txt">{r.verdict}</span></div>
+      <div class="bigstat"><span class="bigstat-num mono">{db ?? '≤45'}</span><span class="bigstat-unit">dB</span><span class="bigstat-txt">{r.verdict}</span></div>
       <Footer r={r} />
     </>);
   }

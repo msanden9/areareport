@@ -3,18 +3,26 @@ on:
   schedule:
     - cron: '17 7 * * *'   # 07:17 UTC (~2–3 am Boston)
   workflow_dispatch:
+    inputs:
+      only:
+        description: 'Comma list of datasets (pois,noise,somerville,boston,probe); empty = all'
+        required: false
+        default: ''
 permissions:
   contents: write
   actions: write
 jobs:
   data:
     runs-on: ubuntu-latest
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with: { node-version: 22, cache: npm }
       - run: npm install
       - name: Build data (skips until scripts/build-data.mjs exists)
+        env:
+          BUILD_ONLY: ${{ inputs.only }}
         run: |
           if [ -f scripts/build-data.mjs ]; then node scripts/build-data.mjs; else echo "scripts/build-data.mjs not written yet"; fi
       - name: Commit changed data and redeploy
@@ -25,7 +33,7 @@ jobs:
           git config user.email "actions@users.noreply.github.com"
           git add apps/web/public/data
           if ! git diff --cached --quiet; then
-            git commit -m "data: nightly refresh" && git push
+            git commit -m "data: nightly refresh" && git pull --rebase origin main && git push
             # pushes made with GITHUB_TOKEN do not trigger other workflows, so start the deploy explicitly
             gh workflow run deploy.yml --ref main
           fi

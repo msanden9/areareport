@@ -3,6 +3,7 @@
 //   pois.json             food / daily needs / parking POIs from Overpass (bbox in scripts/lib/osm.mjs)
 //   noise-grid.json       BTS 2020 noise dB on a regular lat/lng grid, decoded from LERC tiles
 //   somerville-crime.json Somerville incidents (census block only) joined to block centroids
+//   boston-crime.json     Boston incidents, 12 months (fallback when the live CKAN SQL query is refused)
 //   status.json           what built, when, and what failed
 // Each dataset is independent: a failure keeps the previous file and is recorded in status.json.
 // `--only=pois,noise,somerville,probe` limits the run. `probe` logs live-service shapes for debugging.
@@ -10,7 +11,7 @@ import { writeFile, readFile, mkdir } from 'node:fs/promises';
 import { overpass, BBOX, USER_AGENT, sleep } from './lib/osm.mjs';
 
 const OUT = new URL('../apps/web/public/data/', import.meta.url);
-const only = (process.argv.find(a => a.startsWith('--only=')) ?? '').slice(7).split(',').filter(Boolean);
+const only = ((process.argv.find(a => a.startsWith('--only=')) ?? '').slice(7) || process.env.BUILD_ONLY || '').split(',').map(s => s.trim()).filter(Boolean);
 const want = k => !only.length || only.includes(k);
 const r5 = n => Math.round(n * 1e5) / 1e5;
 const log = (...a) => console.log('[build-data]', ...a);
@@ -49,13 +50,23 @@ function classify(t) {
 }
 
 async function buildPois() {
-  const b = `${BBOX.south},${BBOX.west},${BBOX.north},${BBOX.east}`;
-  const q = `[out:json][timeout:600][maxsize:1073741824];(` +
-    `nwr(${b})[amenity~"^(restaurant|fast_food|cafe|pharmacy|parking)$"];` +
-    `nwr(${b})[shop~"^(supermarket|grocery|greengrocer|convenience|chemist)$"];` +
-    `nwr(${b})[leisure=park];node(${b})[highway=bus_stop];nwr(${b})[railway~"^(station|halt|tram_stop)$"];` +
-    `);out center tags qt;`;
-  const json = await overpass(q, { timeoutMs: 600000 });
+  // 3×3 tiles keep each Overpass query small enough for the public servers.
+  const N = 3, dLat = (BBOX.north - BBOX.south) / N, dLng = (BBOX.east - BBOX.west) / N;
+  const elements = new Map();
+  for (let i = 0; i < N; i++) for (let j = 0; j < N; j++) {
+    const b = `${(BBOX.south + i * dLat).toFixed(4)},${(BBOX.west + j * dLng).toFixed(4)},${(BBOX.south + (i + 1) * dLat).toFixed(4)},${(BBOX.west + (j + 1) * dLng).toFixed(4)}`;
+    const q = `[out:json][timeout:170];(` +
+      `nwr(${b})[amenity~"^(restaurant|fast_food|cafe|pharmacy|parking)$"];` +
+      `nwr(${b})[shop~"^(supermarket|grocery|greengrocer|convenience|chemist)$"];` +
+      `nwr(${b})[leisure=park];node(${b})[highway=bus_stop];nwr(${b})[railway~"^(station|halt|tram_stop)$"];` +
+      `);out center tags qt;`;
+    const t0 = Date.now();
+    const part = await overpass(q, { timeoutMs: 180000 });
+    for (const e of part.elements) elements.set(`${e.type}${e.id}`, e);
+    log('pois tile', i, j, part.elements.length, 'elements', `${((Date.now() - t0) / 1000).toFixed(0)}s`);
+    await sleep(2000);
+  }
+  const json = { elements: [...elements.values()] };
   const rows = [];
   const counts = {};
   for (const e of json.elements) {
@@ -131,6 +142,8 @@ function pickDate(row) {
     if (typeof v === 'string' && /^\d{4}-\d{2}-\d{2}T/.test(v) && /date|time|report|occur/i.test(k)) return v.slice(0, 10);
   }
   for (const v of Object.values(row)) if (typeof v === 'string' && /^\d{4}-\d{2}-\d{2}T/.test(v)) return v.slice(0, 10);
+  const dm = /^(\d{1,2})\/(\d{1,2})$/.exec(String(row.day_and_month ?? '').trim());
+  if (row.year && dm) return `${row.year}-${dm[1].padStart(2, '0')}-${dm[2].padStart(2, '0')}`;
   if (row.year) return `${row.year}-01-01`;
   return '';
 }
@@ -196,6 +209,40 @@ async function buildSomerville() {
   return { v: 1, built: new Date().toISOString(), since, offenses, rows: out };
 }
 
+// ---------- Boston crime (fallback for the live CKAN SQL query, which 403s from some networks) ----------
+const NOT_CRIME_BOS = /INVESTIGATE|SICK|MEDICAL|MISSING|LOST|TOWED|DEATH INVEST|SERVICE TO|ASSIST|FOUND|NOISE|LANDLORD|VERBAL|ACCIDENT|LEAVING SCENE|WARRANT|FIRE REPORT|HARBOR|AIRCRAFT|SUDDEN DEATH|PROPERTY - (?:LOST|FOUND|MISSING)|EVADING FARE|LICENSE|PRISONER|PROTECTIVE CUSTODY|SEARCH WARRANT|INJURY|BIOLOGICAL|BOMB|SUICIDE|NOTIFICATION|ANIMAL|HAZARD|TRUANCY|RECOVERED|CONVERSION/i;
+async function buildBostonCrime() {
+  const since = new Date(Date.now() - 365 * 86400000).toISOString().slice(0, 10);
+  const base = 'https://data.boston.gov/api/3/action/datastore_search?resource_id=b973d8cb-eeb2-4e7e-99da-c92938efc9c0' +
+    '&fields=OFFENSE_DESCRIPTION,OCCURRED_ON_DATE,Lat,Long&records_format=lists&sort=_id%20desc&limit=32000';
+  const offenses = [], idx = new Map(), out = [];
+  let total = 0, oldest = '9999';
+  for (let offset = 0; offset < 400000; offset += 32000) {
+    const j = await getJson(`${base}&offset=${offset}`);
+    const recs = j.result?.records ?? [];
+    total += recs.length;
+    let recentInPage = 0;
+    for (const [off, date, latS, lngS] of recs) {
+      const d = String(date ?? '').slice(0, 10);
+      if (d < oldest) oldest = d;
+      if (d < since) continue;
+      recentInPage++;
+      const lat = parseFloat(latS), lng = parseFloat(lngS);
+      if (!(lat > 40) || !Number.isFinite(lng) || lat < BBOX.south - 0.05 || lat > BBOX.north + 0.05) continue;
+      const o = String(off ?? '').trim();
+      if (!o || NOT_CRIME_BOS.test(o)) continue;
+      if (!idx.has(o)) { idx.set(o, offenses.length); offenses.push(o); }
+      out.push([r5(lat), r5(lng), idx.get(o), d]);
+    }
+    log('boston crime page', offset, recs.length, 'recent', recentInPage, 'oldest', oldest);
+    if (recs.length < 32000 || recentInPage === 0) break;
+    await sleep(1000);
+  }
+  if (out.length < 1000) throw new Error(`only ${out.length} Boston incidents`);
+  log('boston crime', total, 'scanned', out.length, 'kept', offenses.length, 'offense kinds');
+  return { v: 1, built: new Date().toISOString(), since, offenses, rows: out };
+}
+
 // ---------- Probes (logs only) ----------
 async function probe() {
   const at = { lat: 42.34072, lng: -71.08876 };
@@ -212,6 +259,12 @@ async function probe() {
     const j = await getJson(`https://data.boston.gov/api/3/action/datastore_search_sql?sql=${encodeURIComponent(sql)}`);
     return { success: j.success, n: j.result?.records?.length, rec: j.result?.records, fields: j.result?.fields };
   });
+  await tryLog('boston-crime-browserlike', async () => {
+    const res = await fetch(`https://data.boston.gov/api/3/action/datastore_search?resource_id=b973d8cb-eeb2-4e7e-99da-c92938efc9c0&limit=1`, {
+      headers: { Origin: 'https://msanden9.github.io', 'User-Agent': 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Safari/605.1.15', Accept: 'application/json' },
+    });
+    return { status: res.status, acao: res.headers.get('access-control-allow-origin'), server: res.headers.get('server'), body: (await res.text()).slice(0, 300) };
+  });
   await tryLog('valhalla-matrix-60', async () => {
     const targets = Array.from({ length: 50 }, (_, i) => ({ lat: at.lat + Math.sin(i) * 0.01, lon: at.lng + Math.cos(i) * 0.01 }));
     const j = await getJson(`https://valhalla1.openstreetmap.de/sources_to_targets?json=${encodeURIComponent(JSON.stringify({ sources: [{ lat: at.lat, lon: at.lng }], targets, costing: 'pedestrian' }))}`);
@@ -227,6 +280,14 @@ async function probe() {
     const geometry = JSON.stringify({ points: [[at.lng, at.lat], [-71.06, 42.36]], spatialReference: { wkid: 4326 } });
     return getJson(`${NOISE}/getSamples`, { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body: `geometry=${encodeURIComponent(geometry)}&geometryType=esriGeometryMultipoint&returnFirstValueOnly=true&f=json` });
   });
+  await tryLog('live-site', async () => {
+    const out = {};
+    for (const path of ['', 'data/status.json', 'data/pois.json']) {
+      const res = await fetch(`https://msanden9.github.io/areareport/${path}`, { headers: { 'User-Agent': USER_AGENT } });
+      out[path || '/'] = `${res.status} ${(await res.arrayBuffer()).byteLength} bytes`;
+    }
+    return out;
+  });
   await tryLog('openfreemap', async () => { const j = await getJson('https://tiles.openfreemap.org/styles/positron'); return { name: j.name, layers: j.layers?.length }; });
 }
 
@@ -234,7 +295,7 @@ async function probe() {
 await mkdir(OUT, { recursive: true });
 let status = {};
 try { status = JSON.parse(await readFile(new URL('status.json', OUT), 'utf8')); } catch { /* first run */ }
-const jobs = [['pois', buildPois], ['noise', buildNoise, 'noise-grid'], ['somerville', buildSomerville, 'somerville-crime']];
+const jobs = [['noise', buildNoise, 'noise-grid'], ['somerville', buildSomerville, 'somerville-crime'], ['boston', buildBostonCrime, 'boston-crime'], ['pois', buildPois]];
 if (want('probe')) await probe().catch(e => log('probe failed', e.message));
 for (const [key, fn, file = key] of jobs) {
   if (!want(key)) continue;

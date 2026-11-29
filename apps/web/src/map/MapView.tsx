@@ -29,6 +29,8 @@ export interface MapProps {
   active: LayerId;
   padding: { top: number; right: number; bottom: number; left: number };
   zoomHint: number;
+  /** Extra points the camera should keep in view (e.g. the primary place on Commute). */
+  fit?: { lat: number; lng: number }[];
 }
 
 function addOverlay(map: MlMap) {
@@ -79,6 +81,16 @@ export function MapView(props: MapProps) {
     }
     marker.current.setLngLat([center.lng, center.lat]).addTo(m);
     const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const fit = latest.current.fit ?? [];
+    if (fit.length) {
+      const pts = [center, ...fit];
+      const lats = pts.map(p => p.lat), lngs = pts.map(p => p.lng);
+      const cam = m.cameraForBounds([[Math.min(...lngs), Math.min(...lats)], [Math.max(...lngs), Math.max(...lats)]], { padding: { top: padding.top + 60, bottom: padding.bottom + 60, left: padding.left + 60, right: padding.right + 60 } });
+      if (cam?.zoom != null && cam.zoom < zoomHint) {
+        m.easeTo({ center: cam.center, zoom: Math.max(10, cam.zoom), duration: reduce ? 0 : 600 });
+        return;
+      }
+    }
     m.easeTo({ center: [center.lng, center.lat], zoom: zoomHint, padding, duration: reduce ? 0 : 600 });
   };
 
@@ -113,8 +125,9 @@ export function MapView(props: MapProps) {
     return () => { cancelled = true; map.current?.remove(); };
   }, []);
 
-  const { center, zoomHint, padding, result, active } = props;
-  useEffect(camera, [center?.lat, center?.lng, zoomHint, padding.right, padding.bottom]);
+  const { center, zoomHint, padding, result, active, fit } = props;
+  const fitKey = (fit ?? []).map(p => `${p.lat},${p.lng}`).join(';');
+  useEffect(camera, [center?.lat, center?.lng, zoomHint, padding.right, padding.bottom, fitKey]);
   useEffect(applyData, [result, active]);
 
   return <div ref={el} class="map" role="region" aria-label="Map" />;
