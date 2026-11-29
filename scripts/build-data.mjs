@@ -10,7 +10,7 @@ import { writeFile, readFile, mkdir } from 'node:fs/promises';
 import { overpass, BBOX, USER_AGENT, sleep } from './lib/osm.mjs';
 
 const OUT = new URL('../apps/web/public/data/', import.meta.url);
-const only = (process.argv.find(a => a.startsWith('--only=')) ?? '').slice(7).split(',').filter(Boolean);
+const only = ((process.argv.find(a => a.startsWith('--only=')) ?? '').slice(7) || process.env.BUILD_ONLY || '').split(',').map(s => s.trim()).filter(Boolean);
 const want = k => !only.length || only.includes(k);
 const r5 = n => Math.round(n * 1e5) / 1e5;
 const log = (...a) => console.log('[build-data]', ...a);
@@ -49,13 +49,23 @@ function classify(t) {
 }
 
 async function buildPois() {
-  const b = `${BBOX.south},${BBOX.west},${BBOX.north},${BBOX.east}`;
-  const q = `[out:json][timeout:600][maxsize:1073741824];(` +
-    `nwr(${b})[amenity~"^(restaurant|fast_food|cafe|pharmacy|parking)$"];` +
-    `nwr(${b})[shop~"^(supermarket|grocery|greengrocer|convenience|chemist)$"];` +
-    `nwr(${b})[leisure=park];node(${b})[highway=bus_stop];nwr(${b})[railway~"^(station|halt|tram_stop)$"];` +
-    `);out center tags qt;`;
-  const json = await overpass(q, { timeoutMs: 600000 });
+  // 3×3 tiles keep each Overpass query small enough for the public servers.
+  const N = 3, dLat = (BBOX.north - BBOX.south) / N, dLng = (BBOX.east - BBOX.west) / N;
+  const elements = new Map();
+  for (let i = 0; i < N; i++) for (let j = 0; j < N; j++) {
+    const b = `${(BBOX.south + i * dLat).toFixed(4)},${(BBOX.west + j * dLng).toFixed(4)},${(BBOX.south + (i + 1) * dLat).toFixed(4)},${(BBOX.west + (j + 1) * dLng).toFixed(4)}`;
+    const q = `[out:json][timeout:170];(` +
+      `nwr(${b})[amenity~"^(restaurant|fast_food|cafe|pharmacy|parking)$"];` +
+      `nwr(${b})[shop~"^(supermarket|grocery|greengrocer|convenience|chemist)$"];` +
+      `nwr(${b})[leisure=park];node(${b})[highway=bus_stop];nwr(${b})[railway~"^(station|halt|tram_stop)$"];` +
+      `);out center tags qt;`;
+    const t0 = Date.now();
+    const part = await overpass(q, { timeoutMs: 180000 });
+    for (const e of part.elements) elements.set(`${e.type}${e.id}`, e);
+    log('pois tile', i, j, part.elements.length, 'elements', `${((Date.now() - t0) / 1000).toFixed(0)}s`);
+    await sleep(2000);
+  }
+  const json = { elements: [...elements.values()] };
   const rows = [];
   const counts = {};
   for (const e of json.elements) {
@@ -234,7 +244,7 @@ async function probe() {
 await mkdir(OUT, { recursive: true });
 let status = {};
 try { status = JSON.parse(await readFile(new URL('status.json', OUT), 'utf8')); } catch { /* first run */ }
-const jobs = [['pois', buildPois], ['noise', buildNoise, 'noise-grid'], ['somerville', buildSomerville, 'somerville-crime']];
+const jobs = [['noise', buildNoise, 'noise-grid'], ['somerville', buildSomerville, 'somerville-crime'], ['pois', buildPois]];
 if (want('probe')) await probe().catch(e => log('probe failed', e.message));
 for (const [key, fn, file = key] of jobs) {
   if (!want(key)) continue;

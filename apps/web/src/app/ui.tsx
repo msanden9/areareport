@@ -86,8 +86,14 @@ export function Search({ onPick, placeholder = 'Type an address…', autoFocus, 
 export const CHIP_LABEL: Record<LayerId, string> = { commute: 'Commute', food: 'Food', daily: 'Daily needs', crime: 'Crime', noise: 'Noise', parking: 'Parking' };
 
 export function Chips({ ids, active, onPick, layers }: { ids: LayerId[]; active: LayerId; onPick: (id: LayerId) => void; layers: Partial<Record<LayerId, LayerResult | 'loading'>> }) {
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const el = ref.current?.querySelector<HTMLElement>('.chip.on');
+    const box = ref.current;
+    if (el && box) box.scrollTo({ left: Math.max(0, el.offsetLeft - box.offsetLeft - (box.clientWidth - el.offsetWidth) / 2), behavior: 'smooth' });
+  }, [active]);
   return (
-    <div class="chips" role="tablist" aria-label="Map layer">
+    <div class="chips" role="tablist" aria-label="Map layer" ref={ref}>
       {ids.map(id => {
         const r = layers[id];
         const dot = r && r !== 'loading' && r.subScore != null ? colorFor(r.subScore) : undefined;

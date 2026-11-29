@@ -29,12 +29,14 @@ async function gridFor(at: LatLng, signal?: AbortSignal): Promise<{ g: NoiseGrid
     const pre = await prebuiltGrid();
     if (pre) return pre;
   }
+  // The hosted tiled service rejects getSamples ("Invalid URL", checked 2026-11-29), so decode the LERC tile;
+  // getSamples stays as a fallback for runtimes without a LERC decoder in case Esri enables it.
   try {
-    const g = await sampleGrid(at, VIEW_M, 25, signal);
+    const g = await tileGrid(at, signal);
     return { g, v: decodeGridValues(g) };
   } catch (e) {
     if (signal?.aborted) throw e;
-    const g = await tileGrid(at, signal);
+    const g = await sampleGrid(at, VIEW_M, 25, signal);
     return { g, v: decodeGridValues(g) };
   }
 }

@@ -32,7 +32,7 @@ async function run(vp, name) {
     await page.waitForSelector('.suggest li');
     const t0 = Date.now();
     await page.click('.suggest li');
-    if (city === 'boston' && await page.$('.modal')) {
+    if (city === 'boston' && await page.waitForSelector('.modal', { timeout: 3000 }).catch(() => null)) {
       await page.screenshot({ path: `${out}/${name}-prompt.png` });
       await page.fill('#primary-search', 'Kendall');
       await page.waitForSelector('#primary-search-list li');
@@ -86,7 +86,7 @@ async function failing(vp, name) {
   await installMocks(page, { fail: ['tiledimageservices.arcgis.com', 'noise-grid.json'] });
   await page.goto(base);
   await page.click('.example');
-  if (await page.$('.modal')) await page.click('.skip');
+  if (await page.waitForSelector('.modal', { timeout: 3000 }).catch(() => null)) await page.click('.skip');
   await settle(page);
   await page.click('.chip:has-text("Noise")'); await page.waitForTimeout(500);
   const retry = await page.$$('text=Couldn’t load — retry');

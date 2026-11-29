@@ -152,7 +152,7 @@ export function App() {
 
   const primary = places.find(p => p.primary) ?? places[0];
   const result = active && layers[active] && layers[active] !== 'loading' ? layers[active] as Exclude<LayerState, 'loading'> : null;
-  const legend: LegendSpec | null = !current ? null : ({
+  const legend: LegendSpec | null = !current || !result || !result.available || result.error ? null : ({
     commute: primary ? { title: `${prefs.mode === 'walk' ? 'Walking' : prefs.mode === 'bike' ? 'Biking' : 'Driving'} time from ${primary.label}`, better: '', worse: '', ticks: ['5', '10', '15', '20', '30', '45 min'], kind: 'scale' } : null,
     food: { title: 'Places to eat · density', better: 'More', worse: 'Fewer', kind: 'heat-good' },
     daily: { title: 'Groceries, pharmacies, stops, parks', better: 'More', worse: 'Fewer', kind: 'heat-good' },
@@ -184,7 +184,8 @@ export function App() {
 
   return (
     <div class={`app ${wide ? 'wide' : 'narrow'}`}>
-      <MapView center={current} result={result} active={active} padding={padding} zoomHint={zoomHint} />
+      <MapView center={current} result={result} active={active} padding={padding} zoomHint={zoomHint}
+        fit={active === 'commute' && primary ? [primary] : undefined} />
 
       <div class="topbar">
         <div class="brand" aria-label="AreaReport"><span class="brand-mark" aria-hidden="true" />AreaReport</div>
