@@ -12,3 +12,11 @@ describe('share link (core codec)', () => {
     expect(back.places[0]).toMatchObject({ label: 'Work', primary: true });
   });
 });
+
+describe('web app hash forms', () => {
+  it('reads the web app #r= (current report) link', () => {
+    const { encodeShare } = jest.requireActual('@areareport/core') as typeof import('@areareport/core');
+    const payload = encodeShare({ apartments: [], places: [], current: { address: '1 Kenmore Sq', lat: 42.349, lng: -71.095 } });
+    expect(decodeShareHash(`r=${payload}`)?.current).toMatchObject({ address: '1 Kenmore Sq' });
+  });
+});

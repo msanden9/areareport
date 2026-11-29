@@ -31,6 +31,10 @@ describe('parseShare', () => {
     });
   });
 
+  it('treats the web app\'s single-report link (#r=) as an import too', () => {
+    expect(parseShare({ webUrl: 'https://msanden9.github.io/areareport/#r=xyz' })).toMatchObject({ kind: 'import', hash: 'r=xyz' });
+  });
+
   it('passes plain text through so the user can confirm it as an address', () => {
     expect(parseShare({ type: 'text', text: '  12 Elm St, Somerville, MA  ' })).toEqual({
       kind: 'text',

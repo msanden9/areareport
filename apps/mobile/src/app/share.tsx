@@ -65,7 +65,10 @@ export default function ShareScreen() {
         importShared(data);
         if (data.current) updateSettings({ last: { ...data.current } });
         if (data.mode || data.radiusMin) updateSettings({ ...(data.mode ? { mode: data.mode } : {}), ...(data.radiusMin ? { radiusMin: data.radiusMin } : {}) });
-        setPhase({ k: 'imported', count: data.apartments.length + data.places.length });
+        const count = data.apartments.length + data.places.length;
+        // A web "#r=" link is just one report: open it.
+        if (!count && data.current) router.dismissTo('/');
+        else setPhase({ k: 'imported', count });
       } else setPhase({ k: 'ask', reason: "That AreaReport link couldn't be read." });
       return;
     }
