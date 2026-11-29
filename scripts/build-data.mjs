@@ -141,6 +141,8 @@ function pickDate(row) {
     if (typeof v === 'string' && /^\d{4}-\d{2}-\d{2}T/.test(v) && /date|time|report|occur/i.test(k)) return v.slice(0, 10);
   }
   for (const v of Object.values(row)) if (typeof v === 'string' && /^\d{4}-\d{2}-\d{2}T/.test(v)) return v.slice(0, 10);
+  const dm = /^(\d{1,2})\/(\d{1,2})$/.exec(String(row.day_and_month ?? '').trim());
+  if (row.year && dm) return `${row.year}-${dm[1].padStart(2, '0')}-${dm[2].padStart(2, '0')}`;
   if (row.year) return `${row.year}-01-01`;
   return '';
 }
