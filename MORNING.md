@@ -44,7 +44,9 @@ Everything in PLAN.md's build order, on web and in `packages/core` (so the mobil
   opened in a fresh browser imports 2 apartments; mocked noise 502 shows "Couldn't load — retry" and the
   overall note. All passed. Run: `npm run build && npx vite preview` in `apps/web`, then
   `node e2e/shots.mjs http://localhost:4173/areareport/ ./shots`.
-- Pages deploy green on every push tonight.
+- Pages deploy green on every push tonight (one early run was cancelled by a newer push, as designed).
+  The live URL can't be reached from this sandbox, so the data workflow's `probe` fetched it from a GitHub
+  runner: `/` → 200, `data/status.json` → 200, `data/pois.json` → 200 (473 KB).
 
 ### Known issues / read before trusting the numbers
 - **This cloud sandbox couldn't reach any data service** (egress proxy allowed only npm + GitHub), so the
