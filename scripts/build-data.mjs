@@ -280,6 +280,14 @@ async function probe() {
     const geometry = JSON.stringify({ points: [[at.lng, at.lat], [-71.06, 42.36]], spatialReference: { wkid: 4326 } });
     return getJson(`${NOISE}/getSamples`, { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body: `geometry=${encodeURIComponent(geometry)}&geometryType=esriGeometryMultipoint&returnFirstValueOnly=true&f=json` });
   });
+  await tryLog('live-site', async () => {
+    const out = {};
+    for (const path of ['', 'data/status.json', 'data/pois.json']) {
+      const res = await fetch(`https://msanden9.github.io/areareport/${path}`, { headers: { 'User-Agent': USER_AGENT } });
+      out[path || '/'] = `${res.status} ${(await res.arrayBuffer()).byteLength} bytes`;
+    }
+    return out;
+  });
   await tryLog('openfreemap', async () => { const j = await getJson('https://tiles.openfreemap.org/styles/positron'); return { name: j.name, layers: j.layers?.length }; });
 }
 
