@@ -1,5 +1,6 @@
 // Shared contract between apps/web and apps/mobile. Pure TS: no DOM-only or RN-only imports.
 // The web run owns this package; the mobile run changes it only in small, separate commits.
+// Extend, don't break: new fields are optional.
 
 export type LatLng = { lat: number; lng: number };
 
@@ -21,6 +22,7 @@ export interface SavedApartment extends LatLng {
   site?: string;          // "apartments.com", "zillow.com"…
   note?: string;
   savedAt: string;        // ISO timestamp
+  city?: string;          // "Boston", "Cambridge"… (decides which crime source applies)
 }
 
 export interface ReportContext {
@@ -28,6 +30,7 @@ export interface ReportContext {
   mode: TravelMode;       // commute mode
   places: Place[];
   signal?: AbortSignal;
+  city?: string;          // city/town of the address when the geocoder knows it
 }
 
 /** One item listed in the panel, e.g. a restaurant with its walk time. */
@@ -37,7 +40,10 @@ export interface LayerItem extends LatLng {
   kind: string;           // "restaurant:thai", "grocery", "garage", "Larceny"…
   minutes?: number;       // walk (or commute) minutes from the address
   detail?: string;
+  estimated?: boolean;    // minutes estimated from straight-line distance, not routed
 }
+
+export interface LayerLink { label: string; url: string }
 
 export interface LayerResult {
   id: LayerId;
@@ -49,6 +55,15 @@ export interface LayerResult {
   /** Data the map colors. Heatmap points carry a `weight` 0–1; bands/grids carry `value` on the shared scale. */
   geojson: GeoJSON.FeatureCollection;
   items: LayerItem[];
+  /** How the map should draw `geojson`: 'heat' (points), 'fill' (bands/grid), 'points' (circles by value). */
+  render?: 'heat' | 'fill' | 'points';
+  /** Heatmap polarity: 'more-better' (food, parking) or 'more-worse' (crime). */
+  polarity?: 'more-better' | 'more-worse';
+  note?: string;          // caveat shown in the panel ("BTS noise data is for trends")
+  sources?: string[];     // attribution lines for this layer
+  links?: LayerLink[];    // e.g. "Open transit in Google Maps"
+  /** Extra layer-specific detail (commute: lines near the address, times to every place). */
+  extra?: Record<string, unknown>;
 }
 
 export interface Layer {

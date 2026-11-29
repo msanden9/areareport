@@ -9,6 +9,19 @@
     "test": "vitest run --passWithNoTests",
     "typecheck": "tsc --noEmit"
   },
-  "dependencies": { "@areareport/core": "*", "maplibre-gl": "^5.0.0", "preact": "^10.26.0" },
-  "devDependencies": { "@preact/preset-vite": "^2.10.0", "typescript": "^5.9.0", "vite": "^7.0.0", "vitest": "^3.2.0" }
+  "dependencies": {
+    "@areareport/core": "*",
+    "@fontsource/bricolage-grotesque": "^5.3.0",
+    "@fontsource/ibm-plex-mono": "^5.3.0",
+    "@fontsource/ibm-plex-sans": "^5.3.0",
+    "lerc": "^4.3.0",
+    "maplibre-gl": "^5.0.0",
+    "preact": "^10.26.0"
+  },
+  "devDependencies": {
+    "@preact/preset-vite": "^2.10.0",
+    "typescript": "^5.9.0",
+    "vite": "^7.0.0",
+    "vitest": "^3.2.0"
+  }
 }
