@@ -1,4 +1,5 @@
 // Saved listings (each opens its report; the link reopens the original page) + share link.
+import * as Clipboard from 'expo-clipboard';
 import { router } from 'expo-router';
 import { Alert, Linking, Pressable, ScrollView, Share, StyleSheet, Text, View } from 'react-native';
 
@@ -22,6 +23,15 @@ export default function Saved() {
       <View style={styles.bar}>
         <Button label="Compare" kind="dark" onPress={() => router.push('/compare')} disabled={apartments.length < 2} />
         <Button label="Places" kind="ghost" onPress={() => router.push('/places')} />
+        <Button
+          label="Paste link"
+          kind="ghost"
+          onPress={async () => {
+            const text = (await Clipboard.getStringAsync().catch(() => '')).trim();
+            if (!text) return Alert.alert('Nothing to paste', 'Copy a listing link first, or use Share → AreaReport.');
+            router.push({ pathname: '/share', params: /^https?:\/\//i.test(text) ? { url: text } : { text } });
+          }}
+        />
         <Button
           label="Share"
           kind="ghost"
@@ -73,7 +83,7 @@ export default function Saved() {
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: color.paper },
   body: { padding: 16, gap: 12 },
-  bar: { flexDirection: 'row', gap: 8 },
+  bar: { flexDirection: 'row', gap: 8, flexWrap: 'wrap' },
   empty: { gap: 8, paddingTop: 24 },
   big: { ...font.display, fontSize: 30, color: color.ink },
   small: { ...font.text, fontSize: 15, color: color.muted, lineHeight: 21 },

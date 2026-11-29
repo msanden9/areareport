@@ -78,9 +78,11 @@ export default function ShareScreen() {
       return;
     }
     setPhase({ k: 'reading', url: action.url, site: action.site });
-    resolveListing(action.url, { geocode, shareMeta: action.meta }).then((r) =>
-      setPhase(r.status === 'found' ? { k: 'confirm', listing: r.listing } : { k: 'ask', url: r.listingUrl, site: r.site, reason: r.reason, hint: r.hint }),
-    );
+    resolveListing(action.url, { geocode, shareMeta: action.meta })
+      .then((r) =>
+        setPhase(r.status === 'found' ? { k: 'confirm', listing: r.listing } : { k: 'ask', url: r.listingUrl, site: r.site, reason: r.reason, hint: r.hint }),
+      )
+      .catch(() => setPhase({ k: 'ask', url: action.url, site: action.site, reason: 'Couldn’t read the listing. Type the address instead.' }));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [hasShareIntent, shareIntent, isReady, params.url, params.text]);
 
