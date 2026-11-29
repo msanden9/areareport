@@ -52,7 +52,7 @@ export function gridCells(g: NoiseGrid, v: Uint8Array, at: LatLng, meters = VIEW
   for (let r = r0; r <= r1; r += step) for (let c = c0; c <= c1; c += step) {
     let max = 0;
     for (let rr = r; rr < Math.min(r + step, g.rows); rr++) for (let cc = c; cc < Math.min(c + step, g.cols); cc++) max = Math.max(max, v[rr * g.cols + cc]);
-    if (max < QUIET_DB) continue;
+    if (max <= QUIET_DB) continue;   // 45 dB is the model floor (background)
     const n = g.north - r * cellLat, s = g.north - Math.min(r + step, g.rows) * cellLat;
     const w = g.west + c * cellLng, e = g.west + Math.min(c + step, g.cols) * cellLng;
     out.push({ type: 'Feature', geometry: { type: 'Polygon', coordinates: [[[w, n], [e, n], [e, s], [w, s], [w, n]]] }, properties: { db: max, value: noiseScore(max) } });
@@ -69,11 +69,11 @@ export async function noiseResult(at: LatLng, ctx: ReportContext): Promise<Layer
     const { dLat, dLng } = degSpan(40, at.lat);
     let db = raw;
     for (const dy of [-dLat, 0, dLat]) for (const dx of [-dLng, 0, dLng]) db = Math.max(db, gridValueAt(g, v, { lat: at.lat + dy, lng: at.lng + dx }) ?? 0);
-    const quiet = db < QUIET_DB;
+    const quiet = db <= QUIET_DB;
     const shown = quiet ? QUIET_DB : db;
     return empty('noise', {
       subScore: noiseScore(shown),
-      verdict: quiet ? 'Below 45 dB — quiet for a city' : `About ${db} dB · ${describeDb(db)}`,
+      verdict: quiet ? '45 dB or less — quiet for a city' : `About ${db} dB · ${describeDb(db)}`,
       render: 'fill', geojson: fc(gridCells(g, v, at)), items: [],
       sources: ['Noise: U.S. DOT BTS National Transportation Noise Map 2020 (road, rail, aviation), via Esri'],
       note: 'BTS models 24-hour average noise from roads, rail and aircraft for trends, not exact levels. Uncolored areas are below 45 dB.',
