@@ -57,7 +57,7 @@ export default function ShareScreen() {
     const key = JSON.stringify(action);
     if (started.current === key) return;
     started.current = key;
-    if (hasShareIntent) resetShareIntent(false);
+    if (hasShareIntent) resetShareIntent(); // clear the App Group copy too, so it isn't re-delivered
 
     if (action.kind === 'import') {
       const data = decodeShareHash(action.hash);

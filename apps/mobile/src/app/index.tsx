@@ -1,5 +1,5 @@
 // Main screen: full-screen map, chips + summary in a pull-up sheet. Top-right stays empty.
-import { router, useLocalSearchParams } from 'expo-router';
+import { router, useLocalSearchParams, usePathname } from 'expo-router';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Linking, Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -47,13 +47,14 @@ export default function Home() {
     if (at) map.current?.flyTo(at);
   }, [at]);
 
-  // First visit: skippable prompt for a primary place (work or school).
+  // First visit: skippable prompt for a primary place (work or school). Not on top of a share.
+  const pathname = usePathname();
   useEffect(() => {
-    if (!settings.primaryPrompted && places.length === 0) {
+    if (pathname === '/' && !settings.primaryPrompted && places.length === 0) {
       const t = setTimeout(() => router.push({ pathname: '/places', params: { firstRun: '1' } }), 600);
       return () => clearTimeout(t);
     }
-  }, [settings.primaryPrompted, places.length]);
+  }, [pathname, settings.primaryPrompted, places.length]);
 
   const report = useReport(at, { radiusMin: settings.radiusMin, mode: settings.mode, places, city: target?.city });
   const scores = useMemo(() => {

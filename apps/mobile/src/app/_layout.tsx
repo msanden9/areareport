@@ -13,6 +13,9 @@ import { FONTS } from '@/lib/fonts';
 import { color, font } from '@/lib/theme';
 
 configureCore();
+
+// A share cold-starts the app straight into /share; keep the map underneath it.
+export const unstable_settings = { anchor: 'index' };
 SplashScreen.preventAutoHideAsync().catch(() => {});
 
 export default function RootLayout() {
