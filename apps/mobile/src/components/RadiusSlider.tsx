@@ -4,12 +4,12 @@ import { StyleSheet, Text, View } from 'react-native';
 
 import { color, font } from '@/lib/theme';
 
-/** "Nearby" in walk minutes, 5–30. Commits on release so the map isn't refetched mid-drag. */
+/** "Nearby" in walk minutes, 5–30. Commits on release so layers aren't refetched mid-drag. */
 export function RadiusSlider({ value, onChange }: { value: number; onChange: (v: number) => void }) {
   const [live, setLive] = useState(value);
   useEffect(() => setLive(value), [value]);
   return (
-    <View style={styles.wrap}>
+    <View>
       <View style={styles.top}>
         <Text style={styles.label}>Nearby means</Text>
         <Text style={styles.value}>{live} min walk</Text>
@@ -21,18 +21,18 @@ export function RadiusSlider({ value, onChange }: { value: number; onChange: (v:
         value={value}
         onValueChange={setLive}
         onSlidingComplete={(v) => onChange(Math.round(v))}
-        minimumTrackTintColor={color.brand}
-        maximumTrackTintColor={color.line}
+        minimumTrackTintColor={color.ink}
+        maximumTrackTintColor={color.rule}
         thumbTintColor={color.brand}
         accessibilityLabel="Walk radius in minutes"
+        accessibilityValue={{ min: 5, max: 30, now: live, text: `${live} minute walk` }}
       />
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  wrap: { paddingHorizontal: 16, paddingTop: 4 },
   top: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline' },
-  label: { ...font.label, fontSize: 13, color: color.inkSoft },
-  value: { ...font.title, fontSize: 15, color: color.ink, ...font.mono },
+  label: { ...font.semi, fontSize: 13, color: color.muted, textTransform: 'uppercase', letterSpacing: 0.6 },
+  value: { ...font.mono, fontSize: 15, color: color.ink },
 });

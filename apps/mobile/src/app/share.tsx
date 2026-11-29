@@ -9,10 +9,10 @@ import { ActivityIndicator, Linking, Pressable, ScrollView, StyleSheet, Text, Vi
 import { AddressSearch } from '@/components/AddressSearch';
 import { Button } from '@/components/Button';
 import { resolveListing, siteOf, type ResolvedListing } from '@/lib/extract';
-import { photonGeocode } from '@/lib/photon';
+import { geocode } from '@/lib/geocode';
 import { decodeShareHash } from '@/lib/sharelink';
 import { parseShare } from '@/lib/shareIntent';
-import { importShared, saveApartment } from '@/lib/store';
+import { importShared, saveApartment, updateSettings } from '@/lib/store';
 import { color, font, radius } from '@/lib/theme';
 
 type Phase =
@@ -63,7 +63,9 @@ export default function ShareScreen() {
       const data = decodeShareHash(action.hash);
       if (data) {
         importShared(data);
-        setPhase({ k: 'imported', count: (data.apartments?.length ?? 0) + (data.places?.length ?? 0) });
+        if (data.current) updateSettings({ last: { ...data.current } });
+        if (data.mode || data.radiusMin) updateSettings({ ...(data.mode ? { mode: data.mode } : {}), ...(data.radiusMin ? { radiusMin: data.radiusMin } : {}) });
+        setPhase({ k: 'imported', count: data.apartments.length + data.places.length });
       } else setPhase({ k: 'ask', reason: "That AreaReport link couldn't be read." });
       return;
     }
@@ -76,14 +78,14 @@ export default function ShareScreen() {
       return;
     }
     setPhase({ k: 'reading', url: action.url, site: action.site });
-    resolveListing(action.url, { geocode: photonGeocode, shareMeta: action.meta }).then((r) =>
+    resolveListing(action.url, { geocode, shareMeta: action.meta }).then((r) =>
       setPhase(r.status === 'found' ? { k: 'confirm', listing: r.listing } : { k: 'ask', url: r.listingUrl, site: r.site, reason: r.reason, hint: r.hint }),
     );
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [hasShareIntent, shareIntent, isReady, params.url, params.text]);
 
-  const save = (l: Pick<ResolvedListing, 'address' | 'lat' | 'lng'> & { listingUrl?: string; site?: string }) => {
-    const apt = saveApartment({ address: l.address, lat: l.lat, lng: l.lng, listingUrl: l.listingUrl || undefined, site: l.site || undefined });
+  const save = (l: Pick<ResolvedListing, 'address' | 'lat' | 'lng'> & { listingUrl?: string; site?: string; city?: string }) => {
+    const apt = saveApartment({ address: l.address, lat: l.lat, lng: l.lng, city: l.city, listingUrl: l.listingUrl || undefined, site: l.site || undefined });
     Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
     router.dismissTo({ pathname: '/', params: { apt: apt.id } });
   };
@@ -92,7 +94,7 @@ export default function ShareScreen() {
     <ScrollView style={styles.screen} contentContainerStyle={styles.body} keyboardShouldPersistTaps="handled">
       {(phase.k === 'waiting' || phase.k === 'reading') && (
         <View style={styles.center}>
-          <ActivityIndicator size="large" color={color.brand} />
+          <ActivityIndicator size="large" color={color.ink} />
           <Text style={styles.kicker}>{phase.k === 'reading' ? `Reading ${phase.site}…` : 'Opening the shared link…'}</Text>
           {phase.k === 'reading' && (
             <Text style={styles.small} numberOfLines={2}>
@@ -130,7 +132,7 @@ export default function ShareScreen() {
             onPick={(h) =>
               setPhase({
                 k: 'confirm',
-                listing: { address: h.label, lat: h.lat, lng: h.lng, listingUrl: phase.url ?? '', site: phase.site ?? (phase.url ? siteOf(phase.url) : ''), source: 'typed' },
+                listing: { address: h.label, lat: h.lat, lng: h.lng, city: h.city, listingUrl: phase.url ?? '', site: phase.site ?? (phase.url ? siteOf(phase.url) : ''), source: 'typed' },
               })
             }
           />
@@ -157,11 +159,11 @@ const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: color.paper },
   body: { padding: 20, gap: 16 },
   center: { alignItems: 'center', gap: 12, paddingTop: 60 },
-  card: { backgroundColor: color.card, borderRadius: radius.lg, padding: 20, gap: 8, borderWidth: 1, borderColor: color.line },
-  kicker: { ...font.label, color: color.brand, textTransform: 'uppercase', fontSize: 12 },
-  title: { ...font.title, fontSize: 24, color: color.ink },
+  card: { backgroundColor: color.card, borderRadius: radius.lg, padding: 20, gap: 8, borderWidth: 1, borderColor: color.rule },
+  kicker: { ...font.semi, color: color.muted, textTransform: 'uppercase', fontSize: 12, letterSpacing: 0.8 },
+  title: { ...font.displayBold, fontSize: 24, color: color.ink },
   address: { ...font.display, fontSize: 30, lineHeight: 34, color: color.ink },
-  small: { fontSize: 14, color: color.inkSoft },
+  small: { ...font.text, fontSize: 14, lineHeight: 20, color: color.muted },
   linkBtn: { paddingVertical: 10, alignItems: 'center' },
-  link: { ...font.label, color: color.brand, fontSize: 15 },
+  link: { ...font.semi, color: color.ink, fontSize: 15, textDecorationLine: 'underline' },
 });

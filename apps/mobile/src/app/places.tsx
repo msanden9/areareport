@@ -46,7 +46,7 @@ export default function Places() {
             accessibilityLabel={p.primary ? `${p.label} is the primary place` : `Make ${p.label} the primary place`}
             hitSlop={8}
           >
-            <Text style={[styles.star, p.primary && { color: color.brand }]}>{p.primary ? '★' : '☆'}</Text>
+            <Text style={styles.star}>{p.primary ? '★' : '☆'}</Text>
           </Pressable>
           <View style={{ flex: 1 }}>
             <Text style={styles.label}>{p.label}</Text>
@@ -66,7 +66,7 @@ export default function Places() {
           value={label}
           onChangeText={setLabel}
           placeholder={places.length ? 'Label, e.g. Gym' : 'Label, e.g. Work or Northeastern'}
-          placeholderTextColor={color.inkMute}
+          placeholderTextColor={color.faint}
           style={styles.input}
         />
         <AddressSearch onPick={setHit} placeholder="Address" />
@@ -91,11 +91,11 @@ const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: color.paper },
   body: { padding: 20, gap: 14 },
   big: { ...font.display, fontSize: 32, lineHeight: 35, color: color.ink },
-  small: { fontSize: 14, color: color.inkSoft, lineHeight: 20 },
-  row: { flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: color.card, padding: 14, borderRadius: radius.md, borderWidth: 1, borderColor: color.line },
-  star: { fontSize: 26, color: color.inkMute },
-  label: { ...font.title, fontSize: 16, color: color.ink },
-  remove: { ...font.label, color: color.danger },
-  card: { backgroundColor: color.card, padding: 16, borderRadius: radius.lg, gap: 10, borderWidth: 1, borderColor: color.line },
-  input: { height: 48, borderRadius: radius.md, borderWidth: 1.5, borderColor: color.line, paddingHorizontal: 14, fontSize: 16, fontWeight: '600', color: color.ink },
+  small: { ...font.text, fontSize: 14, color: color.muted, lineHeight: 20 },
+  row: { flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: color.card, padding: 14, borderRadius: radius.md, borderWidth: 1, borderColor: color.rule },
+  star: { fontSize: 26, color: color.ink },
+  label: { ...font.displayBold, fontSize: 16, color: color.ink },
+  remove: { ...font.semi, color: color.ink },
+  card: { backgroundColor: color.card, padding: 16, borderRadius: radius.lg, gap: 10, borderWidth: 1, borderColor: color.rule },
+  input: { height: 48, borderRadius: radius.md, borderWidth: 1.5, borderColor: color.ink, backgroundColor: color.paper2, paddingHorizontal: 14, fontSize: 16, color: color.ink, ...font.medium },
 });

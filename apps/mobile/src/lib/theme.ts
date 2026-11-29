@@ -1,45 +1,38 @@
-// Visual system for the phone app. Brand colors live in the chrome only; the data scale
-// (better → worse) is a separate, colorblind-safe ramp that never uses brand colors.
+// "Survey plate" (DESIGN.md on main): ink, warm paper, hairline rules, one chartreuse accent on
+// chrome only. The data scale comes from packages/core so web and phone color data identically.
+import { SCALE as CORE_SCALE, colorFor, textOn } from '@areareport/core';
 
 export const color = {
-  ink: '#12131A',        // primary text, dark chrome
-  inkSoft: '#4A4D5C',
-  inkMute: '#8A8D9B',
-  paper: '#F5F2EA',      // sheet background (warm off-white so the map reads as the "screen")
-  card: '#FFFFFF',
-  line: '#E2DDD0',
-  brand: '#5B2EFF',      // ultraviolet: chrome, active chip, buttons. Never on the map data.
-  brandInk: '#FFFFFF',
-  brandSoft: '#ECE6FF',
-  danger: '#B3261E',
-  scrim: 'rgba(18,19,26,0.45)',
+  ink: '#121317',
+  paper: '#f5f2ea',
+  paper2: '#ebe6da',     // cards, inputs
+  rule: '#d3ccbb',       // hairlines
+  muted: '#5f5b52',      // secondary text (≥4.5:1 on paper)
+  faint: '#8c877b',
+  card: '#fbf9f4',
+  brand: '#c8f031',      // chrome only: logo mark, active chip underline, primary button, slider thumb
+  brandInk: '#121317',
+  white: '#ffffff',
 };
 
-/**
- * Better → worse, 5 classes (ColorBrewer RdYlBu, reversed): colorblind-safe for the common
- * deficiencies, cool = good, warm = bad. Used by every heatmap, band, score badge and legend.
- */
-export const SCALE = ['#2C7BB6', '#7FBBD9', '#E6E2B8', '#F4A259', '#D7301F'] as const;
+/** Better → worse, 7 steps (score 100 → 0). Same values as the web app. */
+export const SCALE = CORE_SCALE.map((s) => s.color);
 
-/** Score 0–100 (100 = best) → scale color. */
 export function scoreColor(score: number | null | undefined): string {
-  if (score == null || !Number.isFinite(score)) return color.inkMute;
-  const t = 1 - Math.max(0, Math.min(100, score)) / 100; // 0 = best
-  return SCALE[Math.min(SCALE.length - 1, Math.floor(t * SCALE.length))];
+  return score == null || !Number.isFinite(score) ? color.paper2 : colorFor(score);
+}
+export function scoreText(score: number | null | undefined): string {
+  return score == null || !Number.isFinite(score) ? color.muted : textOn(score);
 }
 
-/** Text color that stays readable on a scale swatch. */
-export function onScale(bg: string): string {
-  return bg === SCALE[2] || bg === SCALE[1] || bg === SCALE[3] ? color.ink : '#FFFFFF';
-}
-
+// Font families are the keys registered with useFonts() in app/_layout.tsx.
 export const font = {
-  // System SF with heavy weights + tight tracking reads bold without a font download.
-  display: { fontWeight: '900' as const, letterSpacing: -0.8 },
-  title: { fontWeight: '800' as const, letterSpacing: -0.3 },
-  label: { fontWeight: '700' as const, letterSpacing: 0.2 },
-  mono: { fontVariant: ['tabular-nums'] as ('tabular-nums')[] },
+  display: { fontFamily: 'Bricolage-ExtraBold', letterSpacing: -0.6 },
+  displayBold: { fontFamily: 'Bricolage-Bold', letterSpacing: -0.3 },
+  text: { fontFamily: 'Plex-Regular' },
+  medium: { fontFamily: 'Plex-Medium' },
+  semi: { fontFamily: 'Plex-SemiBold' },
+  mono: { fontFamily: 'PlexMono-Medium', fontVariant: ['tabular-nums'] as 'tabular-nums'[] },
 };
 
-export const radius = { sm: 10, md: 16, lg: 24, pill: 999 };
-export const space = (n: number) => n * 4;
+export const radius = { sm: 6, md: 10, lg: 14, pill: 999 };

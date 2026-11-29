@@ -11,7 +11,7 @@ export interface Settings {
   /** The first-run "add your primary place" prompt was shown (saved or skipped). */
   primaryPrompted: boolean;
   /** Last address viewed, so the app reopens where you left it. */
-  last?: { address: string; lat: number; lng: number; aptId?: string };
+  last?: { address: string; lat: number; lng: number; city?: string; aptId?: string };
 }
 
 export interface State {

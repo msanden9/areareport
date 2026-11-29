@@ -10,6 +10,7 @@ export interface Extracted {
   source: AddressSource;
   /** Present when the page itself carried coordinates (JSON-LD GeoCoordinates). */
   geo?: { lat: number; lng: number };
+  city?: string;
 }
 
 export interface ResolvedListing {
@@ -19,6 +20,7 @@ export interface ResolvedListing {
   listingUrl: string;
   site: string;
   source: AddressSource;
+  city?: string;
 }
 
 export type ResolveResult =
@@ -127,7 +129,7 @@ export function addressFromJsonLd(html: string): Extracted | undefined {
     if (!isObj(v)) return;
     if (!found && (typeIs(v, 'PostalAddress') || 'streetAddress' in v)) {
       const a = formatPostal(v);
-      if (a) found = { address: a, source: 'jsonld' };
+      if (a) found = { address: a, source: 'jsonld', ...(str(v.addressLocality) ? { city: str(v.addressLocality) } : {}) };
     }
     if (!geo && (typeIs(v, 'GeoCoordinates') || ('latitude' in v && 'longitude' in v))) {
       const lat = num(v.latitude);
@@ -228,6 +230,7 @@ export interface GeocodeHit {
   label: string;
   lat: number;
   lng: number;
+  city?: string;
 }
 export type Geocoder = (query: string, signal?: AbortSignal) => Promise<GeocodeHit | undefined>;
 
@@ -310,14 +313,25 @@ export async function resolveListing(url: string, opts: ResolveOptions): Promise
 
   for (const c of candidates) {
     if (c.geo) {
-      return { status: 'found', listing: { address: c.address, ...c.geo, listingUrl: url, site, source: c.source } };
+      return {
+        status: 'found',
+        listing: { address: c.address, ...c.geo, listingUrl: url, site, source: c.source, ...(c.city ? { city: c.city } : {}) },
+      };
     }
     try {
       const hit = await opts.geocode(c.address);
       if (hit) {
         return {
           status: 'found',
-          listing: { address: c.address, lat: hit.lat, lng: hit.lng, listingUrl: url, site, source: c.source },
+          listing: {
+            address: c.address,
+            lat: hit.lat,
+            lng: hit.lng,
+            listingUrl: url,
+            site,
+            source: c.source,
+            ...(c.city || hit.city ? { city: c.city ?? hit.city } : {}),
+          },
         };
       }
     } catch {

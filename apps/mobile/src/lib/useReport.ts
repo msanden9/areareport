@@ -18,7 +18,7 @@ export interface ReportState {
 
 const errorResult = (error: string): LayerState => ({ status: 'error', error: error || "Couldn't load" });
 
-export function useReport(at: LatLng | null, opts: { radiusMin: number; mode: TravelMode; places: Place[] }): ReportState {
+export function useReport(at: LatLng | null, opts: { radiusMin: number; mode: TravelMode; places: Place[]; city?: string }): ReportState {
   const [layers, setLayers] = useState<ReportState['layers']>({});
   const gen = useRef(0);
   const ctrl = useRef<AbortController | null>(null);
@@ -29,7 +29,7 @@ export function useReport(at: LatLng | null, opts: { radiusMin: number; mode: Tr
       if (!at) return;
       const myGen = gen.current;
       const signal = ctrl.current?.signal;
-      const ctx: ReportContext = { radiusMin: opts.radiusMin, mode: opts.mode, places: opts.places, signal };
+      const ctx: ReportContext = { radiusMin: opts.radiusMin, mode: opts.mode, places: opts.places, city: opts.city, signal };
       setLayers((prev) => {
         const next = { ...prev };
         ids.forEach((id) => (next[id] = { status: 'loading' }));
@@ -52,7 +52,7 @@ export function useReport(at: LatLng | null, opts: { radiusMin: number; mode: Tr
       }
     },
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [at?.lat, at?.lng, opts.radiusMin, opts.mode, placesKey],
+    [at?.lat, at?.lng, opts.radiusMin, opts.mode, opts.city, placesKey],
   );
 
   // Refetch everything when the address or the commute inputs change…

@@ -1,11 +1,28 @@
-// The layer engine the phone runs. Layers, services and scoring are meant to come from
-// packages/core so web and mobile share one implementation.
-import type { Layer, LayerResult } from '@areareport/core';
+// The phone runs the same layers, services and scores as the web app: all from packages/core.
+import Storage from 'expo-sqlite/kv-store';
 
-export const LAYERS: Layer[] = [];
+import { configure, LAYERS as CORE_LAYERS, overallScore as coreOverall, type Layer, type LayerResult } from '@areareport/core';
 
-/** Equal-weight mean of the available sub-scores; null when none are available. */
+let configured = false;
+/** Called once at startup: persistent cache in SQLite kv-store, phone fetch, a plain app UA. */
+export function configureCore() {
+  if (configured) return;
+  configured = true;
+  configure({
+    fetch: (...args) => globalThis.fetch(...args),
+    storage: {
+      getItem: (k) => Storage.getItem(k),
+      setItem: (k, v) => Storage.setItem(k, v),
+      removeItem: (k) => Storage.removeItem(k),
+    },
+    // Pre-built Boston data is served by the web app's GitHub Pages deploy.
+    dataBaseUrl: 'https://msanden9.github.io/areareport/data/',
+    userAgent: 'areareport-ios/1.0 (personal, non-commercial; github.com/msanden9/areareport)',
+  });
+}
+
+export const LAYERS: Layer[] = CORE_LAYERS;
+
 export function overallScore(results: LayerResult[]): number | null {
-  const s = results.filter((r) => r.available && !r.error && r.subScore != null).map((r) => r.subScore as number);
-  return s.length ? Math.round(s.reduce((a, b) => a + b, 0) / s.length) : null;
+  return coreOverall(Object.fromEntries(results.map((r) => [r.id, r]))).overall;
 }

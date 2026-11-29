@@ -15,6 +15,7 @@ const ago = (iso: string) => {
 export default function Saved() {
   const apartments = useStore((s) => s.apartments);
   const places = useStore((s) => s.places);
+  const settings = useStore((s) => s.settings);
 
   return (
     <ScrollView style={styles.screen} contentContainerStyle={styles.body}>
@@ -24,7 +25,7 @@ export default function Saved() {
         <Button
           label="Share"
           kind="ghost"
-          onPress={() => Share.share({ url: encodeShareUrl({ apartments, places }), message: 'My AreaReport shortlist' })}
+          onPress={() => Share.share({ url: encodeShareUrl({ apartments, places, mode: settings.mode, radiusMin: settings.radiusMin }), message: 'My AreaReport shortlist' })}
           disabled={!apartments.length && !places.length}
         />
       </View>
@@ -75,9 +76,9 @@ const styles = StyleSheet.create({
   bar: { flexDirection: 'row', gap: 8 },
   empty: { gap: 8, paddingTop: 24 },
   big: { ...font.display, fontSize: 30, color: color.ink },
-  small: { fontSize: 15, color: color.inkSoft, lineHeight: 21 },
-  card: { backgroundColor: color.card, borderRadius: radius.lg, padding: 16, gap: 4, borderWidth: 1, borderColor: color.line },
-  kicker: { ...font.label, fontSize: 11, color: color.brand, textTransform: 'uppercase' },
-  addr: { ...font.title, fontSize: 19, color: color.ink },
-  link: { ...font.label, color: color.brand, paddingTop: 6 },
+  small: { ...font.text, fontSize: 15, color: color.muted, lineHeight: 21 },
+  card: { backgroundColor: color.card, borderRadius: radius.lg, padding: 16, gap: 4, borderWidth: 1, borderColor: color.rule },
+  kicker: { ...font.semi, fontSize: 11, color: color.muted, textTransform: 'uppercase', letterSpacing: 0.8 },
+  addr: { ...font.displayBold, fontSize: 19, color: color.ink },
+  link: { ...font.semi, color: color.ink, paddingTop: 6, textDecorationLine: 'underline' },
 });

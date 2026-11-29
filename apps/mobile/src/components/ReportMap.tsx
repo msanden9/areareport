@@ -4,9 +4,9 @@ import { Camera, GeoJSONSource, Layer, Map, type CameraRef } from '@maplibre/map
 import { forwardRef, useImperativeHandle, useMemo, useRef, useState } from 'react';
 import { StyleSheet } from 'react-native';
 
-import type { GeoJSON, LatLng, LayerId, LayerResult } from '@areareport/core';
+import { heatRamp, scaleExpression, type GeoJSON, type LatLng, type LayerResult } from '@areareport/core';
 
-import { SCALE, color } from '@/lib/theme';
+import { color } from '@/lib/theme';
 
 // OpenFreeMap: keyless vector tiles. Positron is muted so the heatmap stays the loudest thing.
 const STYLE_URL = 'https://tiles.openfreemap.org/styles/positron';
@@ -24,36 +24,11 @@ const RASTER_STYLE = {
   layers: [{ id: 'osm', type: 'raster' as const, source: 'osm', paint: { 'raster-saturation': -0.6 } }],
 };
 
-/** Layers where more points means better (dense = cool); for the rest dense = warm. */
-const DENSITY_IS_GOOD: Record<LayerId, boolean> = {
-  commute: true,
-  food: true,
-  daily: true,
-  parking: true,
-  crime: false,
-  noise: false,
-};
-
-// value: 0 = better … 1 = worse (the shared scale carried on bands/grids).
-const VALUE_COLOR = [
-  'interpolate',
-  ['linear'],
-  ['coalesce', ['to-number', ['get', 'value']], 0.5],
-  0, SCALE[0], 0.25, SCALE[1], 0.5, SCALE[2], 0.75, SCALE[3], 1, SCALE[4],
-] as const;
-
-function heatColor(goodWhenDense: boolean) {
-  const ramp = goodWhenDense ? [...SCALE].reverse() : [...SCALE];
-  return [
-    'interpolate', ['linear'], ['heatmap-density'],
-    0, 'rgba(0,0,0,0)',
-    0.12, ramp[0] + '66',
-    0.3, ramp[1],
-    0.5, ramp[2],
-    0.72, ramp[3],
-    1, ramp[4],
-  ] as const;
-}
+const IS_POLY = ['in', ['geometry-type'], ['literal', ['Polygon', 'MultiPolygon']]];
+const IS_POINT = ['==', ['geometry-type'], 'Point'];
+const NO_ROLE = ['!', ['has', 'role']];
+// value on features is a 0–100 score (100 = best): same expression as the web app.
+const VALUE_COLOR = scaleExpression(['coalesce', ['to-number', ['get', 'value']], 50]);
 
 export interface ReportMapRef {
   flyTo(at: LatLng, zoom?: number): void;
@@ -61,7 +36,6 @@ export interface ReportMapRef {
 
 interface Props {
   at: LatLng | null;
-  active: LayerId;
   result?: LayerResult;
   bottomInset: number;
   places: LatLng[];
@@ -69,7 +43,7 @@ interface Props {
 
 const EMPTY: GeoJSON.FeatureCollection = { type: 'FeatureCollection', features: [] };
 
-export const ReportMap = forwardRef<ReportMapRef, Props>(function ReportMap({ at, active, result, bottomInset, places }, ref) {
+export const ReportMap = forwardRef<ReportMapRef, Props>(function ReportMap({ at, result, bottomInset, places }, ref) {
   const camera = useRef<CameraRef>(null);
   const [rasterFallback, setRasterFallback] = useState(false);
 
@@ -78,28 +52,23 @@ export const ReportMap = forwardRef<ReportMapRef, Props>(function ReportMap({ at
       camera.current?.flyTo({ center: [p.lng, p.lat], zoom, duration: 900, padding: { top: 40, bottom: bottomInset, left: 20, right: 20 } }),
   }));
 
-  const data = useMemo(() => {
-    const geo = result?.geojson ?? EMPTY;
-    const items: GeoJSON.Feature[] = (result?.items ?? []).map((it) => ({
-      type: 'Feature',
-      geometry: { type: 'Point', coordinates: [it.lng, it.lat] },
-      properties: { name: it.name, minutes: it.minutes ?? null, kind: it.kind },
-    }));
-    return { geo, items: { type: 'FeatureCollection' as const, features: items } };
-  }, [result]);
+  const geo = result?.geojson ?? EMPTY;
+  const render = result?.render ?? 'fill';
+  const polarity = result?.polarity ?? 'more-better';
 
   const pin = useMemo<GeoJSON.FeatureCollection>(
     () => ({
       type: 'FeatureCollection',
       features: [
         ...(at ? [{ type: 'Feature' as const, geometry: { type: 'Point', coordinates: [at.lng, at.lat] }, properties: { role: 'home' } }] : []),
-        ...places.map((p) => ({ type: 'Feature' as const, geometry: { type: 'Point', coordinates: [p.lng, p.lat] }, properties: { role: 'place' } })),
+        // Commute draws its own place pins; on other layers show the saved places faintly.
+        ...(result?.id === 'commute'
+          ? []
+          : places.map((p) => ({ type: 'Feature' as const, geometry: { type: 'Point', coordinates: [p.lng, p.lat] }, properties: { role: 'place' } }))),
       ],
     }),
-    [at, places],
+    [at, places, result?.id],
   );
-
-  const showHeat = active === 'crime' || active === 'food' || active === 'daily' || active === 'parking' || active === 'noise';
 
   return (
     <Map
@@ -120,52 +89,85 @@ export const ReportMap = forwardRef<ReportMapRef, Props>(function ReportMap({ at
         maxZoom={18}
       />
 
-      <GeoJSONSource id="layer" data={data.geo as never}>
+      <GeoJSONSource id="layer" data={geo as never}>
+        {/* Bands (commute) and grids (noise): filled by score value. */}
         <Layer
-          id="bands"
+          id="fill"
           type="fill"
-          filter={['==', ['geometry-type'], 'Polygon']}
-          paint={{ 'fill-color': VALUE_COLOR as never, 'fill-opacity': 0.5, 'fill-antialias': true }}
+          filter={['all', IS_POLY, NO_ROLE] as never}
+          paint={{ 'fill-color': VALUE_COLOR as never, 'fill-opacity': render === 'fill' ? 0.55 : 0, 'fill-antialias': false }}
         />
         <Layer
-          id="bands-line"
+          id="fill-edge"
           type="line"
-          filter={['any', ['==', ['geometry-type'], 'Polygon'], ['==', ['geometry-type'], 'LineString']]}
-          paint={{ 'line-color': color.ink, 'line-opacity': 0.35, 'line-width': 1 }}
+          filter={['all', IS_POLY, NO_ROLE] as never}
+          paint={{ 'line-color': color.ink, 'line-opacity': render === 'fill' && result?.id === 'commute' ? 0.25 : 0, 'line-width': 0.8 }}
+        />
+        {/* Walk-time outline for the radius slider. */}
+        <Layer
+          id="radius"
+          type="line"
+          filter={['==', ['get', 'role'], 'radius'] as never}
+          paint={{ 'line-color': color.ink, 'line-width': 2, 'line-dasharray': [2, 1.5], 'line-opacity': 0.8 }}
         />
         <Layer
           id="heat"
           type="heatmap"
-          filter={['==', ['geometry-type'], 'Point']}
+          filter={['all', IS_POINT, NO_ROLE] as never}
           paint={{
             'heatmap-weight': ['coalesce', ['to-number', ['get', 'weight']], 0.5] as never,
-            'heatmap-intensity': ['interpolate', ['linear'], ['zoom'], 11, 0.8, 16, 2.2] as never,
-            'heatmap-radius': ['interpolate', ['linear'], ['zoom'], 11, 14, 16, 42] as never,
-            'heatmap-color': heatColor(DENSITY_IS_GOOD[active]) as never,
-            'heatmap-opacity': showHeat ? 0.78 : 0,
+            'heatmap-intensity': ['interpolate', ['linear'], ['zoom'], 11, 0.7, 16, 2] as never,
+            'heatmap-radius': ['interpolate', ['linear'], ['zoom'], 11, 12, 16, 40] as never,
+            'heatmap-color': heatRamp(polarity) as never,
+            'heatmap-opacity': render === 'heat' ? 0.8 : 0,
           }}
         />
-      </GeoJSONSource>
-
-      <GeoJSONSource id="items" data={data.items as never}>
+        {/* 'points' layers (parking) color each place by its walk-time value; heat layers show dots up close. */}
         <Layer
-          id="item-dots"
+          id="points"
           type="circle"
-          minzoom={13}
-          paint={{ 'circle-radius': 4, 'circle-color': color.ink, 'circle-stroke-color': '#fff', 'circle-stroke-width': 1.5 }}
+          filter={['all', IS_POINT, NO_ROLE] as never}
+          minzoom={render === 'points' ? 0 : 14.5}
+          paint={{
+            'circle-radius': render === 'points' ? ['interpolate', ['linear'], ['zoom'], 12, 5, 16, 9] as never : 3.5,
+            'circle-color': render === 'points' ? (VALUE_COLOR as never) : color.ink,
+            'circle-stroke-color': color.white,
+            'circle-stroke-width': 1.5,
+            'circle-opacity': result?.id === 'crime' ? 0 : 1,
+            'circle-stroke-opacity': result?.id === 'crime' ? 0 : 1,
+          }}
         />
         <Layer
-          id="item-labels"
+          id="point-labels"
           type="symbol"
+          filter={['all', IS_POINT, ['has', 'name']] as never}
           minzoom={15.5}
           layout={{
             'text-field': ['get', 'name'] as never,
             'text-size': 11,
-            'text-offset': [0, 1.1],
+            'text-offset': [0, 1],
             'text-anchor': 'top',
             'text-optional': true,
           }}
-          paint={{ 'text-color': color.ink, 'text-halo-color': '#fff', 'text-halo-width': 1.4 }}
+          paint={{ 'text-color': color.ink, 'text-halo-color': color.white, 'text-halo-width': 1.4 }}
+        />
+        {/* Commute: places and MBTA stops. */}
+        <Layer
+          id="stops"
+          type="circle"
+          filter={['==', ['get', 'role'], 'stop'] as never}
+          paint={{ 'circle-radius': 4, 'circle-color': color.white, 'circle-stroke-color': color.ink, 'circle-stroke-width': 2 }}
+        />
+        <Layer
+          id="places"
+          type="circle"
+          filter={['in', ['get', 'role'], ['literal', ['primary', 'place']]] as never}
+          paint={{
+            'circle-radius': ['match', ['get', 'role'], 'primary', 9, 6] as never,
+            'circle-color': color.ink,
+            'circle-stroke-color': color.white,
+            'circle-stroke-width': 2.5,
+          }}
         />
       </GeoJSONSource>
 
@@ -175,8 +177,8 @@ export const ReportMap = forwardRef<ReportMapRef, Props>(function ReportMap({ at
           type="circle"
           paint={{
             'circle-radius': ['match', ['get', 'role'], 'home', 16, 10] as never,
-            'circle-color': '#ffffff',
-            'circle-opacity': 0.9,
+            'circle-color': color.ink,
+            'circle-opacity': ['match', ['get', 'role'], 'home', 1, 0] as never,
           }}
         />
         <Layer
@@ -184,8 +186,9 @@ export const ReportMap = forwardRef<ReportMapRef, Props>(function ReportMap({ at
           type="circle"
           paint={{
             'circle-radius': ['match', ['get', 'role'], 'home', 10, 6] as never,
-            'circle-color': ['match', ['get', 'role'], 'home', color.brand, color.ink] as never,
-            'circle-stroke-color': '#ffffff',
+            // The address pin is chrome, not data: ink with a brand ring.
+            'circle-color': color.ink,
+            'circle-stroke-color': ['match', ['get', 'role'], 'home', color.brand, color.white] as never,
             'circle-stroke-width': 2.5,
           }}
         />

@@ -1,7 +1,7 @@
 // Pull-up sheet with three snap points. Dragging works on the header (handle + chips),
 // the body scrolls on its own. Plain RN Animated + PanResponder: no extra native deps.
-import { forwardRef, useImperativeHandle, useMemo, useRef, useState, type ReactNode } from 'react';
-import { Animated, PanResponder, StyleSheet, View, useWindowDimensions } from 'react-native';
+import { forwardRef, useEffect, useImperativeHandle, useMemo, useRef, useState, type ReactNode } from 'react';
+import { AccessibilityInfo, Animated, Easing, PanResponder, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { color, radius } from '@/lib/theme';
@@ -14,15 +14,25 @@ export interface SheetRef {
 interface Props {
   header: ReactNode;
   children: ReactNode;
-  peek: number; // visible height at the lowest snap
+  peek: number; // minimum visible height at the lowest snap (DESIGN.md: peek 30%, half 58%)
   onSnap?: (s: Snap) => void;
 }
 
 export const Sheet = forwardRef<SheetRef, Props>(function Sheet({ header, children, peek, onSnap }, ref) {
   const { height } = useWindowDimensions();
   const insets = useSafeAreaInsets();
-  const full = height - insets.top - 56; // leaves the top-left buttons and status bar visible
-  const snaps = useMemo(() => ({ peek: full - peek, half: full - height * 0.5, full: 0 }), [full, peek, height]);
+  // Full stops below the top-left wordmark button (DESIGN.md's 92% would cover it on a notched phone).
+  const full = height - insets.top - 60;
+  const snaps = useMemo(
+    () => ({ peek: full - Math.max(peek, height * 0.3), half: full - height * 0.58, full: 0 }),
+    [full, peek, height],
+  );
+  const reduceMotion = useRef(false);
+  useEffect(() => {
+    AccessibilityInfo.isReduceMotionEnabled().then((v) => (reduceMotion.current = v)).catch(() => {});
+    const sub = AccessibilityInfo.addEventListener('reduceMotionChanged', (v) => (reduceMotion.current = v));
+    return () => sub.remove();
+  }, []);
   const y = useRef(new Animated.Value(snaps.peek)).current;
   const current = useRef<Snap>('peek');
   const [snap, setSnap] = useState<Snap>('peek');
@@ -32,7 +42,13 @@ export const Sheet = forwardRef<SheetRef, Props>(function Sheet({ header, childr
     current.current = s;
     setSnap(s);
     onSnap?.(s);
-    Animated.spring(y, { toValue: snaps[s], useNativeDriver: true, damping: 22, stiffness: 220, mass: 0.8 }).start();
+    // 180 ms ease-out (DESIGN.md motion); instant with Reduce Motion on.
+    Animated.timing(y, {
+      toValue: snaps[s],
+      duration: reduceMotion.current ? 0 : 180,
+      easing: Easing.out(Easing.cubic),
+      useNativeDriver: true,
+    }).start();
   };
   useImperativeHandle(ref, () => ({ snapTo }));
 
@@ -104,5 +120,5 @@ const styles = StyleSheet.create({
     shadowOffset: { width: 0, height: -4 },
   },
   handleHit: { alignItems: 'center', paddingTop: 8, paddingBottom: 6 },
-  handle: { width: 44, height: 5, borderRadius: 3, backgroundColor: color.line },
+  handle: { width: 44, height: 5, borderRadius: 3, backgroundColor: color.rule },
 });

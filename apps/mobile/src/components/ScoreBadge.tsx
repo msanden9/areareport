@@ -1,12 +1,13 @@
 import { StyleSheet, Text, View } from 'react-native';
 
-import { color, font, onScale, scoreColor } from '@/lib/theme';
+import { color, font, scoreColor, scoreText } from '@/lib/theme';
 
+/** A score on the shared scale. Loading = paper block with a dot; no score = en dash. */
 export function ScoreBadge({ score, size = 44, loading }: { score: number | null | undefined; size?: number; loading?: boolean }) {
-  const bg = loading ? color.line : scoreColor(score);
+  const bg = loading ? color.paper2 : scoreColor(score);
   return (
-    <View style={[styles.b, { width: size, height: size, borderRadius: size * 0.32, backgroundColor: bg }]}>
-      <Text style={[styles.t, { fontSize: size * 0.42, color: loading ? color.inkMute : onScale(bg) }]}>
+    <View style={[styles.b, { width: size, height: size, borderRadius: Math.round(size * 0.18), backgroundColor: bg }, score == null && !loading && styles.none]}>
+      <Text style={[styles.t, { fontSize: Math.round(size * 0.44), color: loading ? color.faint : scoreText(score) }]}>
         {loading ? '·' : score == null ? '–' : Math.round(score)}
       </Text>
     </View>
@@ -15,5 +16,6 @@ export function ScoreBadge({ score, size = 44, loading }: { score: number | null
 
 const styles = StyleSheet.create({
   b: { alignItems: 'center', justifyContent: 'center' },
-  t: { ...font.display, ...font.mono, letterSpacing: -0.5 },
+  none: { borderWidth: 1, borderColor: color.rule, borderStyle: 'dashed' },
+  t: { ...font.mono, letterSpacing: -0.5 },
 });

@@ -25,6 +25,7 @@ describe('extractFromHtml', () => {
       address: '496 Commonwealth Ave, Boston, MA 02215',
       source: 'jsonld',
       geo: { lat: 42.34887, lng: -71.09514 },
+      city: 'Boston',
     });
   });
 
@@ -92,6 +93,7 @@ describe('resolveListing', () => {
         listingUrl: 'https://www.apartments.com/the-kenmore-boston-ma/k3x9p2b/',
         site: 'apartments.com',
         source: 'jsonld',
+        city: 'Boston',
       },
     });
     expect(geocode).not.toHaveBeenCalled();
