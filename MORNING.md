@@ -2,7 +2,7 @@
 
 ## Mobile
 
-Branch `mobile`, PR: _see below_. A native iOS app (Expo SDK 58, Expo Router, MapLibre React Native) that runs
+Branch `mobile`, PR: https://github.com/msanden9/areareport/pull/1. Live web app: https://msanden9.github.io/areareport/. A native iOS app (Expo SDK 58, Expo Router, MapLibre React Native) that runs
 the same `packages/core` layers, scores, color scale and share codec as the web app.
 
 ### Morning steps (about 15 minutes)
