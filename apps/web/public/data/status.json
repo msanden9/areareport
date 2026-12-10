@@ -1,24 +1,22 @@
 {
   "noise-grid": {
     "ok": true,
-    "built": "2026-12-09T09:22:20.056Z",
+    "built": "2026-12-10T09:28:14.577Z",
     "bytes": 117793
   },
   "somerville-crime": {
     "ok": true,
-    "built": "2026-12-09T09:24:38.255Z",
-    "bytes": 85314
+    "built": "2026-12-10T09:35:00.703Z",
+    "bytes": 51776
   },
   "pois": {
-    "ok": false,
-    "built": "2026-12-06T08:32:23.957Z",
-    "bytes": 473338,
-    "failedAt": "2026-12-09T09:26:28.200Z",
-    "error": "All Overpass mirrors failed"
+    "ok": true,
+    "built": "2026-12-10T09:43:31.477Z",
+    "bytes": 473252
   },
   "boston-crime": {
     "ok": true,
-    "built": "2026-12-09T09:24:51.600Z",
-    "bytes": 962342
+    "built": "2026-12-10T09:35:15.368Z",
+    "bytes": 959149
   }
 }
