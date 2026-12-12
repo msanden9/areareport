@@ -5,7 +5,7 @@
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
-    "userInterfaceStyle": "automatic",
+    "userInterfaceStyle": "light",
     "ios": {
       "supportsTablet": false,
       "bundleIdentifier": "com.msanden9.areareport",
@@ -33,6 +33,41 @@
       "eas": {
         "projectId": "ab83b74a-2556-4e6f-afb5-b9c3b30afef7"
       }
+    },
+    "plugins": [
+      "expo-router",
+      [
+        "expo-share-intent",
+        {
+          "iosActivationRules": {
+            "NSExtensionActivationSupportsText": true,
+            "NSExtensionActivationSupportsWebURLWithMaxCount": 1,
+            "NSExtensionActivationSupportsWebPageWithMaxCount": 1
+          },
+          "iosShareExtensionName": "AreaReport Share",
+          "iosAppGroupIdentifier": "group.com.msanden9.areareport",
+          "androidIntentFilters": [
+            "text/*"
+          ],
+          "preprocessorInjectJS": "try{var ar=[].slice.call(document.querySelectorAll('script[type=\"application/ld+json\"]')).map(function(s){return s.textContent||''}).filter(function(t){return t.indexOf('streetAddress')>-1||t.indexOf('latitude')>-1});if(ar.length){metas['areareport:ldjson']=JSON.stringify(ar).slice(0,60000);}}catch(e){}"
+        }
+      ],
+      "expo-web-browser",
+      "expo-sqlite",
+      "expo-font",
+      [
+        "expo-splash-screen",
+        {
+          "image": "./assets/splash-icon.png",
+          "imageWidth": 160,
+          "resizeMode": "contain",
+          "backgroundColor": "#0E1B2C"
+        }
+      ],
+      "@maplibre/maplibre-react-native"
+    ],
+    "experiments": {
+      "typedRoutes": true
     }
   }
 }
