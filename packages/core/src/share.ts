@@ -100,3 +100,25 @@ export function decodeShare(s: string): ShareState | null {
     return { apartments, places, current, mode: d.m, radiusMin: typeof d.r === 'number' ? d.r : undefined };
   } catch { return null; }
 }
+
+/** URL-hash form both apps use: `#s=<payload>` (other `k=v` pairs may sit beside it). */
+export const SHARE_PARAM = 's';
+
+export function shareHash(st: ShareState): string {
+  return `${SHARE_PARAM}=${encodeShare(st)}`;
+}
+
+/** Reads a share hash. Accepts `#s=<payload>`, a bare `#<payload>`, or the payload in any `k=v` pair. */
+export function parseShareHash(hash: string): ShareState | null {
+  const h = hash.replace(/^#/, '');
+  if (!h) return null;
+  const pairs = h.split('&').map(kv => kv.split('=')) as [string, string | undefined][];
+  const preferred = pairs.find(([k]) => k === SHARE_PARAM)?.[1];
+  for (const cand of [preferred, ...pairs.map(([k, v]) => v ?? k)]) {
+    if (cand && /^[A-Za-z0-9_-]+$/.test(cand)) {
+      const st = decodeShare(cand);
+      if (st) return st;
+    }
+  }
+  return null;
+}
