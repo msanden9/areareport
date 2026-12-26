@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { encodeShare, decodeShare, base64UrlEncode, base64UrlDecode } from '../src/share';
+import { encodeShare, decodeShare, base64UrlEncode, base64UrlDecode, shareHash, parseShareHash } from '../src/share';
 
 describe('share link', () => {
   it('round-trips apartments, places, current address and settings', () => {
@@ -31,5 +31,15 @@ describe('share link', () => {
   it('rejects garbage', () => {
     expect(decodeShare('!!!')).toBeNull();
     expect(decodeShare(base64UrlEncode('{"v":9}'))).toBeNull();
+  });
+  it('reads the URL-hash form in its accepted shapes', () => {
+    const st = { apartments: [], places: [{ id: 'p', label: 'Work', address: 'x', lat: 42.36, lng: -71.09, primary: true }] };
+    const h = shareHash(st);
+    expect(h.startsWith('s=')).toBe(true);
+    for (const form of [`#${h}`, h, `#${encodeShare(st)}`, `#x=1&${h}`]) {
+      expect(parseShareHash(form)?.places[0].label).toBe('Work');
+    }
+    expect(parseShareHash('#')).toBeNull();
+    expect(parseShareHash('#s=garbage')).toBeNull();
   });
 });
