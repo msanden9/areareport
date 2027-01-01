@@ -1,22 +1,24 @@
 {
   "noise-grid": {
     "ok": true,
-    "built": "2026-12-31T15:23:50.628Z",
+    "built": "2027-01-01T15:53:26.027Z",
     "bytes": 117793
   },
   "somerville-crime": {
-    "ok": true,
+    "ok": false,
     "built": "2026-12-31T15:24:36.518Z",
-    "bytes": 85169
+    "bytes": 85169,
+    "failedAt": "2027-01-01T15:54:05.718Z",
+    "error": "HTTP 500 https://data.somervillema.gov/resource/aghs-hqvg.json?$limit=3"
   },
   "pois": {
     "ok": true,
-    "built": "2026-12-31T15:26:03.658Z",
+    "built": "2027-01-01T15:55:03.360Z",
     "bytes": 473616
   },
   "boston-crime": {
     "ok": true,
-    "built": "2026-12-31T15:24:52.278Z",
-    "bytes": 906812
+    "built": "2027-01-01T15:54:21.768Z",
+    "bytes": 904557
   }
 }
